@@ -40,6 +40,20 @@ app.post("/lists", async (req, res) => {
 }
 });
 
+app.get("/lists", async (req, res) => {
+  try {
+  const lists = await listRepository.find({
+    order: {
+      position: "ASC",
+    },
+  });
+  res.status(200).json(lists);
+} catch (error) {
+  console.error("リスト取得エラー:", error);
+  res.status(500).json({ message: "サーバーエラーが発生しました。" });
+}
+});
+
 AppDataSource.initialize().then(() => {
     console.log("データベース接続が成功しました。");
     app.listen(PORT, () => {
