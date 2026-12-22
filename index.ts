@@ -54,6 +54,46 @@ app.get("/lists", async (req, res) => {
 }
 });
 
+app.get("/lists/:id", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+
+  const existingList = await listRepository.findOne({ where: { id} });
+
+  if (existingList) {
+    res.status(404).json({ message: "リストが見つかりません。" })
+    return;
+  }
+
+  await listRepository.delete({ id });
+
+  res.status(200).json({ message: "リストが削除されました。" });
+  } catch (error) {
+    console.error("リスト削除エラー:", error);
+    res.status(500).json({ message: "サーバーエラーが発生しました。" });
+  }
+})
+
+app.put("/lists/:id", async (req, res) => {
+  try {
+    const { lists } =req.body;
+    const listArray = Array.isArray(lists) ? lists : [lists];
+
+    for await (const list of listArray) {
+      await listRepository.save(list);
+    }
+
+    const updatedLists = await listRepository.findBy({
+      id: listArray.map((list) => list.id),
+    });
+
+    res.status(200).json(updatedLists);
+  } catch (error) {
+    console.error("リスト更新エラー:", error);
+    res.status(500).json({ message: "サーバーエラーが発生しました。" }); 
+  } 
+});
+
 AppDataSource.initialize().then(() => {
     console.log("データベース接続が成功しました。");
     app.listen(PORT, () => {
