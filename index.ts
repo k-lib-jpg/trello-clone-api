@@ -8,6 +8,8 @@ app.use(express.json());
 app.use(cors());
 
 const listRepository = AppDataSource.getRepository("List");
+const cardRepository = AppDataSource.getRepository("Card");
+
 
 app.get("/", (req, res) => {
   res.send("Hello, World!");
@@ -92,6 +94,65 @@ app.put("/lists/:id", async (req, res) => {
     console.error("リスト更新エラー:", error);
     res.status(500).json({ message: "サーバーエラーが発生しました。" }); 
   } 
+});
+
+app.post("/cards", async (req, res) => {
+  try {
+    const { title, listId } = req.body;
+
+  const maxPositionCardArray = await cardRepository.find({
+    where: { listId },
+    order: {position: "DESC"},
+    take: 1,
+ });
+
+ const maxPositionCard = maxPositionCardArray[0];
+
+  const nextPosition = maxPositionCard != null ? maxPositionCard.position : 0;
+
+  const card = await cardRepository.save({
+    title,
+    listId,
+    position: nextPosition,
+  });
+
+  res.status(201).json(card);
+  } catch (error) {
+    console.error("カード作成エラー:", error);
+    res.status(500).json({ message: "サーバーエラーが発生しました。" });
+  }
+});
+
+app.get("/cards", async (req, res) => {
+  try {
+    const cards = await cardRepository.find({
+      order: {position: "ASC"},
+    });
+    res.status(200).json(cards);
+  } catch (error) {
+    console.error("カード取得エラー:", error);
+    res.status(500).json({ message: "サーバーエラーが発生しました。" });
+  }
+});
+
+app.delete("/cards/:id", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+
+    const existingCard = await cardRepository.findOne({ where: { id } });
+
+    if (existingCard == null) {
+      res.status(404).json({ message: "カードが見つかりません。" });
+      return;
+    }
+
+    await cardRepository.delete({ id });
+
+    res.status(200).json({ message: "カードが削除されました。" });
+  } catch (error) {
+    console.error("カード削除エラー:", error);
+    res.status(500).json({ message: "サーバーエラーが発生しました。" });
+  }
 });
 
 AppDataSource.initialize().then(() => {
