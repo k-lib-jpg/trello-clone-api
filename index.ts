@@ -1,5 +1,6 @@
 import express from "express";
 import { AppDataSource } from "./datasource";
+import { In } from "typeorm";
 import cors from "cors";
 
 const app = express();
@@ -56,13 +57,13 @@ app.get("/lists", async (req, res) => {
 }
 });
 
-app.get("/lists/:id", async (req, res) => {
+app.delete("/lists/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
 
   const existingList = await listRepository.findOne({ where: { id} });
 
-  if (existingList) {
+  if (existingList == null) {
     res.status(404).json({ message: "リストが見つかりません。" })
     return;
   }
@@ -76,7 +77,7 @@ app.get("/lists/:id", async (req, res) => {
   }
 })
 
-app.put("/lists/:id", async (req, res) => {
+app.put("/lists", async (req, res) => {
   try {
     const { lists } =req.body;
     const listArray = Array.isArray(lists) ? lists : [lists];
@@ -86,7 +87,7 @@ app.put("/lists/:id", async (req, res) => {
     }
 
     const updatedLists = await listRepository.findBy({
-      id: listArray.map((list) => list.id),
+      id: In(listArray.map((list) => list.id)),
     });
 
     res.status(200).json(updatedLists);
@@ -108,7 +109,7 @@ app.post("/cards", async (req, res) => {
 
  const maxPositionCard = maxPositionCardArray[0];
 
-  const nextPosition = maxPositionCard != null ? maxPositionCard.position : 0;
+  const nextPosition = maxPositionCard != null ? maxPositionCard.position + 1 : 0;
 
   const card = await cardRepository.save({
     title,
@@ -151,6 +152,27 @@ app.delete("/cards/:id", async (req, res) => {
     res.status(200).json({ message: "カードが削除されました。" });
   } catch (error) {
     console.error("カード削除エラー:", error);
+    res.status(500).json({ message: "サーバーエラーが発生しました。" });
+  }
+});
+
+app.put("/cards", async (req, res) => {
+  try {
+    const { cards } = req.body;
+
+    const cardArray = Array.isArray(cards) ? cards : [cards];
+
+    for await (const card of cardArray) {
+      await cardRepository.save(card);
+    }
+
+    const updatedCards = await cardRepository.findBy({
+      id: In(cardArray.map((card) => card.id)),
+    });
+
+    res.status(200).json(updatedCards);
+  } catch (error) {
+    console.error("カード更新エラー:", error);
     res.status(500).json({ message: "サーバーエラーが発生しました。" });
   }
 });
